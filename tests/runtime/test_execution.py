@@ -1,4 +1,7 @@
 import io
+import os
+import subprocess
+import sys
 from dataclasses import FrozenInstanceError, replace
 
 import numpy as np
@@ -125,6 +128,34 @@ def test_candidate_failure_scored_by_protocol(fixture, failure):
     assert generate(case, store, model)["failed"] == 1
     assert model.closed
     assert evaluate(case, store)["score"] == 0
+
+
+def test_run_store_uses_utf8_in_c_locale(tmp_path):
+    # Disable Python's UTF-8 mode and locale coercion in an isolated process.
+    script = r"""
+from pathlib import Path
+from dotebench.storage import RunStore
+
+store = RunStore(Path("."), Path("."))
+record = {"error": "RuntimeError: \u6c49\u5b57"}
+store.write_json("run.json", record)
+store.append("generation.jsonl", record)
+assert store.read_json("run.json") == record
+assert store.rows("generation.jsonl") == [record]
+"""
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "LC_ALL": "C",
+            "PYTHONCOERCECLOCALE": "0",
+            "PYTHONUTF8": "0",
+        },
+        check=True,
+    )
+    for name in ("run.json", "generation.jsonl"):
+        assert "汉字" in (tmp_path / name).read_text(encoding="utf-8")
 
 
 def test_duplicate_selection(fixture):
