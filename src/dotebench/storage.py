@@ -22,22 +22,24 @@ class RunStore:
         path = self.root / name
         temp = path.with_suffix(path.suffix + ".pending")
         temp.write_text(
-            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
         )
         temp.replace(path)
 
     def read_json(self, name: str):
-        return json.loads((self.root / name).read_text())
+        return json.loads((self.root / name).read_text(encoding="utf-8"))
 
     def append(self, name: str, value: dict) -> None:
         encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
-        with (self.root / name).open("a") as stream:
+        with (self.root / name).open("a", encoding="utf-8") as stream:
             stream.write(encoded + "\n")
             stream.flush()
 
     def rows(self, name: str) -> list[dict]:
         return [
-            json.loads(line) for line in (self.root / name).read_text().splitlines()
+            json.loads(line)
+            for line in (self.root / name).read_text(encoding="utf-8").splitlines()
         ]
 
     def initialize(self, config: dict) -> None:
